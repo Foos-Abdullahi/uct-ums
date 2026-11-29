@@ -55,6 +55,8 @@ export default function AdminStudentsCreate({
         enrollment_status: 'enrolled',
         enrollment_date: new Date().toISOString().split('T')[0],
         initial_fee_amount: '1200',
+        initial_paid_amount: '',
+        initial_payment_method: 'cash',
         photo: null as File | null,
     });
 
@@ -533,6 +535,69 @@ export default function AdminStudentsCreate({
                                     </p>
                                 )}
                             </div>
+
+                            {data.fee_status === 'partial' && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="initial_paid_amount">
+                                        Amount Paid Now ($)
+                                    </Label>
+                                    <Input
+                                        id="initial_paid_amount"
+                                        type="number"
+                                        step="0.01"
+                                        min="0.01"
+                                        placeholder="e.g. 200.00"
+                                        value={data.initial_paid_amount}
+                                        onChange={(e) =>
+                                            setData(
+                                                'initial_paid_amount',
+                                                e.target.value,
+                                            )
+                                        }
+                                        required
+                                    />
+                                    {errors.initial_paid_amount && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.initial_paid_amount}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            {data.fee_status !== 'unpaid' && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="initial_payment_method">
+                                        Payment Method
+                                    </Label>
+                                    <Select
+                                        value={data.initial_payment_method}
+                                        onValueChange={(val) =>
+                                            setData('initial_payment_method', val)
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            className="w-full"
+                                            id="initial_payment_method"
+                                        >
+                                            <SelectValue placeholder="Method" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="cash">Cash Desk</SelectItem>
+                                            <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                                            <SelectItem value="evc_plus">EVC Plus</SelectItem>
+                                            <SelectItem value="zaad">Zaad</SelectItem>
+                                            <SelectItem value="sahay">Sahay</SelectItem>
+                                            <SelectItem value="cheque">Cheque</SelectItem>
+                                            <SelectItem value="online">Online</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.initial_payment_method && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.initial_payment_method}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </UctPanelCard>
 
