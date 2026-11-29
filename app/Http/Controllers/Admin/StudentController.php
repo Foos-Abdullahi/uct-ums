@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel as ExcelFacade;
@@ -98,7 +99,7 @@ class StudentController extends Controller
     /**
      * Store a new student and user account.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, ManageStudentPayment $managePayment): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -118,8 +119,25 @@ class StudentController extends Controller
             'enrollment_status' => ['nullable', 'string', 'in:enrolled,pending,suspended,graduated,withdrawn'],
             'enrollment_date' => ['nullable', 'date'],
             'initial_fee_amount' => ['nullable', 'numeric', 'min:0'],
+            'initial_paid_amount' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'lte:initial_fee_amount',
+                Rule::requiredIf(fn () => $request->input('fee_status') === 'partial'
+                    && (float) $request->input('initial_fee_amount') > 0),
+            ],
+            'initial_payment_method' => ['nullable', 'string', Rule::in(PaymentMethod::values())],
             'photo' => ['nullable', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max('2mb')],
         ]);
+
+        if (($validated['fee_status'] ?? null) === 'partial'
+            && (float) ($validated['initial_fee_amount'] ?? 0) > 0
+            && (float) ($validated['initial_paid_amount'] ?? 0) >= (float) $validated['initial_fee_amount']) {
+            throw ValidationException::withMessages([
+                'initial_paid_amount' => 'A partial payment must be less than the invoice amount. Choose "Paid in Full" instead.',
+            ]);
+        }
 
         $photoPath = $request->file('photo')?->store('student-photos', 'public');
 
@@ -133,7 +151,7 @@ class StudentController extends Controller
         $enrollmentStatus = $validated['enrollment_status'] ?? 'enrolled';
 
         try {
-            $student = DB::transaction(function () use ($validated, $matricNo, $password, $enrollmentStatus, $photoPath) {
+            $student = DB::transaction(function () use ($validated, $matricNo, $password, $enrollmentStatus, $photoPath, $managePayment) {
                 $user = User::create([
                     'name' => $validated['name'],
                     'email' => $validated['email'],
@@ -161,18 +179,43 @@ class StudentController extends Controller
                     'enrollment_date' => $validated['enrollment_date'] ?? now()->toDateString(),
                 ]);
 
-                if (! empty($validated['initial_fee_amount']) && (float) $validated['initial_fee_amount'] > 0) {
-                    StudentInvoice::create([
+                $feeAmount = (float) ($validated['initial_fee_amount'] ?? 0);
+
+                if ($feeAmount > 0) {
+                    $invoice = StudentInvoice::create([
                         'student_id' => $student->id,
                         'invoice_no' => 'INV-'.date('Y').'-'.str_pad((string) $student->id, 4, '0', STR_PAD_LEFT),
-                        'title' => 'Semester 1 Registration & Tuition Fee',
+                        'title' => 'Semester '.$student->current_semester.' Registration & Tuition Fee',
                         'type' => 'tuition',
-                        'amount' => (float) $validated['initial_fee_amount'],
+                        'academic_year' => $student->academic_year,
+                        'semester' => $student->current_semester,
+                        'amount' => $feeAmount,
                         'paid_amount' => 0.00,
+                        'issue_date' => now()->toDateString(),
                         'due_date' => now()->addMonth()->toDateString(),
                         'status' => 'unpaid',
                     ]);
-                    $student->recalculateFinancials();
+
+                    // The chosen fee status becomes a real payment, so invoices,
+                    // finance pages and the profile all read the same figures.
+                    $paidAmount = match ($validated['fee_status'] ?? 'unpaid') {
+                        'paid' => $feeAmount,
+                        'partial' => (float) ($validated['initial_paid_amount'] ?? 0),
+                        default => 0.0,
+                    };
+
+                    if ($paidAmount > 0) {
+                        $managePayment->record($student, [
+                            'invoice_id' => $invoice->id,
+                            'amount' => $paidAmount,
+                            'payment_method' => $validated['initial_payment_method'] ?? PaymentMethod::Cash->value,
+                            'payment_date' => now()->toDateString(),
+                            'status' => PaymentStatus::Paid->value,
+                            'notes' => 'Initial payment at registration',
+                        ]);
+                    } else {
+                        $student->recalculateFinancials();
+                    }
                 }
 
                 return $student;
@@ -372,7 +415,6 @@ class StudentController extends Controller
             'date_of_birth' => ['nullable', 'date'],
             'address' => ['nullable', 'string', 'max:500'],
             'mother_name' => ['nullable', 'string', 'max:255'],
-            'fee_status' => ['required', 'string', 'in:paid,unpaid,partial'],
             'enrollment_status' => ['required', 'string', 'in:enrolled,pending,suspended,graduated,withdrawn'],
             'gpa' => ['nullable', 'numeric', 'min:0', 'max:4.00'],
             'enrollment_date' => ['nullable', 'date'],
@@ -403,7 +445,6 @@ class StudentController extends Controller
                     'address' => $validated['address'] ?? null,
                     'mother_name' => $validated['mother_name'] ?? null,
                     'photo_path' => $newPhotoPath ?? $student->photo_path,
-                    'fee_status' => $validated['fee_status'],
                     'enrollment_status' => $validated['enrollment_status'],
                     'gpa' => $validated['gpa'] ?? null,
                     'enrollment_date' => $validated['enrollment_date'] ?? null,

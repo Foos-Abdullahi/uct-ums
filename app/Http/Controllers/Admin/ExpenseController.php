@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\Expense;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -155,13 +156,12 @@ class ExpenseController extends Controller
     }
 
     /**
-     * Update an expense.
+     * Update every editable field of an expense, whatever its status.
+     * The workflow status itself only changes through its own actions.
      */
     public function update(Request $request, Expense $expense): RedirectResponse
     {
-        if (in_array($expense->status, ['paid', 'rejected', 'cancelled'])) {
-            return back()->with('error', 'Cannot edit an expense that is paid, rejected, or cancelled.');
-        }
+        $isPaid = $expense->status === ExpenseStatus::Paid->value;
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -172,6 +172,10 @@ class ExpenseController extends Controller
             'vendor' => ['nullable', 'string', 'max:255'],
             'budget_line' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'payment_method' => [Rule::requiredIf($isPaid), 'nullable', 'string', 'in:cash,bank_transfer,mobile_money,card,cheque'],
+            'payment_account_id' => [Rule::requiredIf($isPaid), 'nullable', 'integer', 'exists:accounts,id'],
+            'reference_no' => ['nullable', 'string', 'max:255'],
+            'paid_at' => [Rule::requiredIf($isPaid), 'nullable', 'date'],
         ]);
 
         $account = Account::findOrFail((int) $validated['account_id']);
@@ -180,10 +184,27 @@ class ExpenseController extends Controller
             return back()->withErrors(['account_id' => 'Please choose an expense account from the chart of accounts.'])->withInput();
         }
 
-        $expense->update([
-            ...$validated,
+        $attributes = [
+            ...Arr::only($validated, ['title', 'description', 'account_id', 'amount', 'expense_date', 'vendor', 'budget_line', 'notes']),
             'expense_type' => $account->legacyExpenseType()->value,
-        ]);
+        ];
+
+        if ($isPaid) {
+            $paymentAccount = Account::findOrFail((int) $validated['payment_account_id']);
+
+            if ($paymentAccount->type !== AccountType::Asset) {
+                return back()->withErrors(['payment_account_id' => 'Choose a cash, bank, or mobile money asset account.'])->withInput();
+            }
+
+            $attributes += [
+                'payment_method' => $validated['payment_method'],
+                'payment_account_id' => $paymentAccount->id,
+                'reference_no' => $validated['reference_no'] ?? null,
+                'paid_at' => $validated['paid_at'],
+            ];
+        }
+
+        $expense->update($attributes);
 
         return back()->with('success', "Expense {$expense->expense_no} updated.");
     }
