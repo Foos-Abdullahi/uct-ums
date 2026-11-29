@@ -97,10 +97,22 @@ function DatePicker({
                     )}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
+            <PopoverContent
+                className="w-auto p-0"
+                align="start"
+                onInteractOutside={(event) => {
+                    // Keep the calendar open while picking from the month/year select.
+                    const target = event.target as HTMLElement | null
+
+                    if (target?.closest('[data-slot="select-content"]')) {
+                        event.preventDefault()
+                    }
+                }}
+            >
                 <Calendar
                     mode="single"
                     selected={selected}
+                    defaultMonth={selected ?? maxDate}
                     onSelect={(date) => {
                         onChange(date ? formatDateValue(date) : "")
                         setOpen(false)
