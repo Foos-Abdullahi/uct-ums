@@ -36,7 +36,11 @@ const activeItemStyles = 'bg-primary text-primary-foreground shadow-sm';
 
 export function StudentHeader({ breadcrumbs = [] }: Props) {
     const page = usePage();
-    const { auth } = page.props;
+    const { auth, studentFinanceLock } = page.props;
+    const isLocked = studentFinanceLock?.locked === true;
+    const navItems = isLocked
+        ? studentNav.filter((item) => item.href === '/student/fees')
+        : studentNav;
     const getInitials = useInitials();
     const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();
 
@@ -66,7 +70,7 @@ export function StudentHeader({ breadcrumbs = [] }: Props) {
                                     <AppLogo />
                                 </SheetHeader>
                                 <nav className="flex flex-col gap-1 p-4">
-                                    {studentNav.map((item) => (
+                                    {navItems.map((item) => (
                                         <Link
                                             key={item.title}
                                             href={item.href}
@@ -91,7 +95,7 @@ export function StudentHeader({ breadcrumbs = [] }: Props) {
                     </div>
 
                     <Link
-                        href="/student/dashboard"
+                        href={isLocked ? '/student/fees' : '/student/dashboard'}
                         prefetch
                         className="flex items-center gap-2"
                     >
@@ -101,7 +105,7 @@ export function StudentHeader({ breadcrumbs = [] }: Props) {
                     <div className="ml-8 hidden h-full items-center xl:flex">
                         <NavigationMenu className="flex h-full items-stretch">
                             <NavigationMenuList className="flex h-full items-stretch space-x-1">
-                                {studentNav.map((item) => (
+                                {navItems.map((item) => (
                                     <NavigationMenuItem
                                         key={item.title}
                                         className="relative flex h-full items-center"
@@ -159,7 +163,10 @@ export function StudentHeader({ breadcrumbs = [] }: Props) {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className="w-56" align="end">
                                 {auth.user && (
-                                    <UserMenuContent user={auth.user} />
+                                    <UserMenuContent
+                                        user={auth.user}
+                                        hideSettings={isLocked}
+                                    />
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
