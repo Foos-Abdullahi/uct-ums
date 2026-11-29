@@ -64,7 +64,7 @@ export function ManageFeeModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[450px]">
+            <DialogContent className="sm:max-w-[640px]">
                 <form onSubmit={handleSubmit}>
                     <DialogHeader className="gap-2">
                         <div className="flex items-center gap-3">
@@ -83,7 +83,7 @@ export function ManageFeeModal({
                         </div>
                     </DialogHeader>
 
-                    <div className="grid gap-4 py-4">
+                    <div className="grid gap-5 py-4">
                         <div className="grid gap-2">
                             <Label htmlFor="title">
                                 Invoice Title / Description
@@ -185,7 +185,6 @@ export function ManageFeeModal({
                                 id="due_date"
                                 value={data.due_date}
                                 onChange={(val) => setData('due_date', val)}
-                                minDate={new Date()}
                             />
                             {errors.due_date && (
                                 <p className="text-xs text-destructive">

@@ -2,6 +2,7 @@ import {
     BarChart3,
     BookOpen,
     Calendar,
+    CalendarCheck,
     ClipboardList,
     CreditCard,
     FileText,
@@ -34,6 +35,12 @@ export const adminNav: NavItem[] = [
                 href: '/admin/finance/students',
                 icon: Wallet,
                 permission: 'finance.view',
+            },
+            {
+                title: 'nav_student_attendance',
+                href: '/admin/attendance',
+                icon: CalendarCheck,
+                permission: 'attendance.view',
             },
             {
                 title: 'nav_admissions',

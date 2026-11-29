@@ -1,15 +1,16 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
-    Check,
     ChevronDown,
     CreditCard,
     Eye,
+    MoreHorizontal,
+    Pencil,
     Plus,
     Printer,
     Receipt,
+    Trash2,
     User,
-    X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -24,8 +25,17 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { FinanceStatementData, Student, StudentInvoice } from '@/types/student';
+import { EditInvoiceModal } from '../students/components/edit-invoice-modal';
+import { InvoicePaymentModal } from '../students/components/invoice-payment-modal';
 import { ManageFeeModal } from '../students/components/manage-fee-modal';
 import { RecordPaymentModal } from '../students/components/record-payment-modal';
 import { StudentFeeBadge } from '../students/components/student-fee-badge';
@@ -36,6 +46,8 @@ interface InvoiceRow {
     invoice_no: string;
     title: string;
     type: string;
+    academic_year: string | null;
+    semester: number | null;
     amount: number;
     paid_amount: number;
     due_date: string | null;
@@ -133,7 +145,20 @@ export default function AdminFinanceStudentDetail({
         semester: number;
         academicYear: string | null;
     } | null>(null);
-    const [busy, setBusy] = useState<number | null>(null);
+    const [payingInvoice, setPayingInvoice] = useState<InvoiceRow | null>(null);
+    const [editingInvoice, setEditingInvoice] = useState<InvoiceRow | null>(null);
+
+    const deleteInvoice = (inv: InvoiceRow) => {
+        if (!window.confirm(`Delete invoice ${inv.invoice_no}? This cannot be undone.`)) {
+            return;
+        }
+
+        router.delete(`/admin/finance/invoices/${inv.id}`, {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Invoice deleted.'),
+            onError: () => toast.error('Failed to delete invoice.'),
+        });
+    };
 
     const name = student.user?.name ?? 'Unknown Student';
     const initials = name
@@ -145,20 +170,6 @@ export default function AdminFinanceStudentDetail({
 
     const current = semesters.find((s) => s.is_current);
     const past = semesters.filter((s) => !s.is_current);
-
-    const changePaymentStatus = (id: number, status: 'paid' | 'rejected') => {
-        setBusy(id);
-        router.patch(
-            `/admin/students/${student.id}/payments/${id}/status`,
-            { status },
-            {
-                preserveScroll: true,
-                onSuccess: () => toast.success(`Payment ${status}.`),
-                onError: () => toast.error('Failed to update payment.'),
-                onFinish: () => setBusy(null),
-            },
-        );
-    };
 
     const renderSemester = (group: SemesterGroup) => (
         <div className="space-y-4">
@@ -180,10 +191,11 @@ export default function AdminFinanceStudentDetail({
                         onClick={() =>
                             setFeeTarget({
                                 semester: group.semester as number,
-                                academicYear:
-                                    group.academic_year ??
-                                    student.academic_year ??
-                                    null,
+                                // A past semester with no records has no known
+                                // year: leave it blank so staff enter the right one.
+                                academicYear: group.is_current
+                                    ? (group.academic_year ?? student.academic_year ?? null)
+                                    : (group.academic_year ?? ''),
                             })
                         }
                     >
@@ -236,12 +248,52 @@ export default function AdminFinanceStudentDetail({
                                         <StudentFeeBadge status={inv.status} />
                                     </td>
                                     <td className="px-3 py-2 text-right">
-                                        <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                                            <Link href={`/admin/finance/invoices/${inv.id}`}>
-                                                <Eye className="mr-1 h-3.5 w-3.5" />
-                                                View
-                                            </Link>
-                                        </Button>
+                                        <div className="flex items-center justify-end gap-1">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-7 px-2 text-xs"
+                                                onClick={() => setPayingInvoice(inv)}
+                                            >
+                                                <Pencil className="mr-1 h-3.5 w-3.5" />
+                                                Edit
+                                            </Button>
+                                            <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                                                <Link href={`/admin/finance/invoices/${inv.id}`}>
+                                                    <Eye className="mr-1 h-3.5 w-3.5" />
+                                                    View
+                                                </Link>
+                                            </Button>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-7 w-7 p-0"
+                                                        aria-label={`Actions for ${inv.invoice_no}`}
+                                                    >
+                                                        <MoreHorizontal className="h-4 w-4" />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem onSelect={() => setEditingInvoice(inv)}>
+                                                        <Pencil className="mr-2 h-3.5 w-3.5" />
+                                                        Edit invoice details
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem
+                                                        className="text-destructive focus:text-destructive"
+                                                        disabled={inv.paid_amount > 0}
+                                                        onSelect={() => deleteInvoice(inv)}
+                                                    >
+                                                        <Trash2 className="mr-2 h-3.5 w-3.5" />
+                                                        {inv.paid_amount > 0
+                                                            ? 'Delete (remove payments first)'
+                                                            : 'Delete invoice'}
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -272,30 +324,6 @@ export default function AdminFinanceStudentDetail({
                     </span>
                     <span className="ml-auto font-semibold tabular-nums">{money(p.amount)}</span>
                     <PaymentStatus status={p.status} />
-                    {p.status === 'pending' && (
-                        <span className="flex gap-1">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-6 px-2 text-[11px] text-emerald-600"
-                                disabled={busy === p.id}
-                                onClick={() => changePaymentStatus(p.id, 'paid')}
-                            >
-                                <Check className="mr-1 h-3 w-3" />
-                                Approve
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-6 px-2 text-[11px] text-destructive"
-                                disabled={busy === p.id}
-                                onClick={() => changePaymentStatus(p.id, 'rejected')}
-                            >
-                                <X className="mr-1 h-3 w-3" />
-                                Reject
-                            </Button>
-                        </span>
-                    )}
                 </li>
             ))}
         </ul>
@@ -520,6 +548,22 @@ export default function AdminFinanceStudentDetail({
                     studentId={student.id}
                     invoices={openInvoices as unknown as StudentInvoice[]}
                 />
+                {payingInvoice && (
+                    <InvoicePaymentModal
+                        key={`pay-${payingInvoice.id}-${payingInvoice.paid_amount}`}
+                        open
+                        onOpenChange={(open) => !open && setPayingInvoice(null)}
+                        invoice={payingInvoice}
+                    />
+                )}
+                {editingInvoice && (
+                    <EditInvoiceModal
+                        key={`edit-invoice-${editingInvoice.id}`}
+                        open
+                        onOpenChange={(open) => !open && setEditingInvoice(null)}
+                        invoice={editingInvoice}
+                    />
+                )}
             </div>
         </>
     );

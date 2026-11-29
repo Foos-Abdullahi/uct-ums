@@ -118,6 +118,86 @@ test('expense cannot be recorded against a non-expense account', function () {
         ->and(Expense::where('title', 'Should fail')->exists())->toBeFalse();
 });
 
+// ─── Expense Update ───────────────────────────────────────────────────────────
+
+test('admin can fully edit a draft expense', function () {
+    $admin = User::factory()->role(UserRole::SuperAdmin)->create();
+    $this->actingAs($admin);
+
+    $old = Account::factory()->expenseAccount(AccountCategoryType::ExpensesOperating, 6110)->create();
+    $new = Account::factory()->expenseAccount(AccountCategoryType::ExpensesOperating, 6120)->create();
+    $expense = Expense::factory()->create(['status' => 'draft', 'account_id' => $old->id, 'amount' => 10]);
+
+    $this->put(route('admin.expenses.update', $expense), [
+        'title' => 'Edited title',
+        'description' => 'Edited description',
+        'account_id' => $new->id,
+        'amount' => 45.75,
+        'expense_date' => '2026-10-01',
+        'vendor' => 'New vendor',
+        'budget_line' => 'New line',
+        'notes' => 'Some note',
+    ])->assertSessionHasNoErrors();
+
+    $expense->refresh();
+    expect($expense->title)->toBe('Edited title')
+        ->and($expense->account_id)->toBe($new->id)
+        ->and($expense->amount)->toBe('45.75')
+        ->and($expense->vendor)->toBe('New vendor')
+        ->and($expense->budget_line)->toBe('New line')
+        ->and($expense->notes)->toBe('Some note')
+        ->and($expense->status)->toBe('draft');
+});
+
+test('admin can edit a paid expense including payment details', function () {
+    $admin = User::factory()->role(UserRole::SuperAdmin)->create();
+    $this->actingAs($admin);
+
+    $account = Account::factory()->expenseAccount(AccountCategoryType::ExpensesOperating, 6110)->create();
+    $cash = Account::factory()->expenseAccount(AccountCategoryType::Assets, 1010)->create();
+    $expense = Expense::factory()->create(['status' => 'paid', 'account_id' => $account->id]);
+
+    $payload = [
+        'title' => 'Paid and edited',
+        'account_id' => $account->id,
+        'amount' => 20,
+        'expense_date' => '2026-10-01',
+        'payment_method' => 'bank_transfer',
+        'payment_account_id' => $cash->id,
+        'reference_no' => 'REF-9',
+        'paid_at' => '2026-10-02',
+    ];
+
+    $this->put(route('admin.expenses.update', $expense), $payload)->assertSessionHasNoErrors();
+
+    $expense->refresh();
+    expect($expense->title)->toBe('Paid and edited')
+        ->and($expense->status)->toBe('paid')
+        ->and($expense->payment_method)->toBe('bank_transfer')
+        ->and($expense->payment_account_id)->toBe($cash->id)
+        ->and($expense->reference_no)->toBe('REF-9');
+
+    $this->put(route('admin.expenses.update', $expense), [...$payload, 'payment_method' => null])
+        ->assertSessionHasErrors('payment_method');
+});
+
+test('editing an expense rejects non-expense accounts', function () {
+    $admin = User::factory()->role(UserRole::SuperAdmin)->create();
+    $this->actingAs($admin);
+
+    $asset = Account::factory()->expenseAccount(AccountCategoryType::Assets, 1010)->create();
+    $expense = Expense::factory()->create(['status' => 'draft']);
+
+    $this->put(route('admin.expenses.update', $expense), [
+        'title' => 'X',
+        'account_id' => $asset->id,
+        'amount' => 5,
+        'expense_date' => '2026-10-01',
+    ])->assertSessionHasErrors('account_id');
+
+    expect($expense->refresh()->title)->not->toBe('X');
+});
+
 // ─── Expense Show ─────────────────────────────────────────────────────────────
 
 test('admin can view expense detail with approval trail', function () {

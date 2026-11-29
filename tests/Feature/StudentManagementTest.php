@@ -478,7 +478,7 @@ test('admin can update student profile', function () {
         'program_id' => $student->program_id,
         'current_semester' => 3,
         'enrollment_status' => 'enrolled',
-        'fee_status' => 'unpaid',
+        'fee_status' => 'paid',
         'phone' => '+252615550001',
         'gender' => 'Male',
     ]);
@@ -487,6 +487,7 @@ test('admin can update student profile', function () {
     $this->assertDatabaseHas('students', [
         'id' => $student->id,
         'current_semester' => 3,
+        'fee_status' => $student->fee_status->value,
     ]);
 });
 
@@ -775,4 +776,51 @@ test('finance role cannot access admin student management routes', function () {
     $response = $this->get(route('admin.students.index'));
 
     $response->assertForbidden();
+});
+
+test('initial partial and full fees create real payments that every page reads', function (string $feeStatus, ?string $paid, string $expectedInvoice, float $expectedPaid) {
+    $this->actingAs(User::factory()->role(UserRole::SuperAdmin)->create());
+    $program = Program::factory()->create();
+
+    $this->post(route('admin.students.store'), [
+        'name' => 'Initial Payer',
+        'email' => 'payer@example.com',
+        'program_id' => $program->id,
+        'academic_year' => '2026/2027',
+        'current_semester' => 1,
+        'enrollment_status' => 'enrolled',
+        'initial_fee_amount' => 1000,
+        'fee_status' => $feeStatus,
+        'initial_paid_amount' => $paid,
+    ])->assertSessionHasNoErrors();
+
+    $student = Student::where('academic_year', '2026/2027')->latest('id')->firstOrFail();
+    $invoice = StudentInvoice::where('student_id', $student->id)->sole();
+
+    expect($invoice->status)->toBe($expectedInvoice)
+        ->and((float) $invoice->paid_amount)->toBe($expectedPaid)
+        ->and($invoice->semester)->toBe(1)
+        ->and($invoice->academic_year)->toBe('2026/2027')
+        ->and($student->fresh()->fee_status->value)->toBe($feeStatus)
+        ->and(StudentPayment::where('student_id', $student->id)->count())->toBe($expectedPaid > 0 ? 1 : 0);
+})->with([
+    'partial' => ['partial', '300', 'partial', 300.0],
+    'paid' => ['paid', null, 'paid', 1000.0],
+    'unpaid' => ['unpaid', null, 'unpaid', 0.0],
+]);
+
+test('a partial initial payment requires an amount below the invoice', function () {
+    $this->actingAs(User::factory()->role(UserRole::SuperAdmin)->create());
+    $program = Program::factory()->create();
+
+    $base = [
+        'name' => 'Bad Partial',
+        'email' => 'bad@example.com',
+        'program_id' => $program->id,
+        'initial_fee_amount' => 500,
+        'fee_status' => 'partial',
+    ];
+
+    $this->post(route('admin.students.store'), $base)->assertSessionHasErrors('initial_paid_amount');
+    $this->post(route('admin.students.store'), $base + ['initial_paid_amount' => 500])->assertSessionHasErrors('initial_paid_amount');
 });

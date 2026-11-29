@@ -14,6 +14,10 @@ class FeeGateMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->routeIs('admin.*')) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         if (! $user || $user->role !== UserRole::Student) {
@@ -26,15 +30,7 @@ class FeeGateMiddleware
             return $next($request);
         }
 
-        $allowedRoutes = [
-            'student.fees.locked',
-            'student.fees.index',
-            'student.fees.statement',
-            'profile.edit',
-            'logout',
-        ];
-
-        if ($request->routeIs(...$allowedRoutes)) {
+        if ($request->routeIs('student.fees.*', 'logout', 'verification.*')) {
             return $next($request);
         }
 

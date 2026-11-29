@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Admin\AdmissionController;
 use App\Http\Controllers\Admin\AssignmentController;
+use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\ChartOfAccountsController;
 use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -186,6 +187,15 @@ Route::middleware(['auth', 'verified', 'role:'.$backOfficeRoles])
         Route::get('semesters', [SemesterController::class, 'index'])
             ->middleware('permission:academics.semesters')->name('semesters.index');
 
+        // Student Attendance (by semester)
+        Route::prefix('attendance')->middleware('permission:attendance.view')->name('attendance.')->group(function () {
+            Route::get('/', [AttendanceController::class, 'index'])->name('index');
+            Route::get('/semesters/{semester}', [AttendanceController::class, 'show'])->whereNumber('semester')->name('show');
+            Route::get('/semesters/{semester}/export', [AttendanceController::class, 'export'])->whereNumber('semester')->name('export');
+            Route::get('/semesters/{semester}/students/{student}', [AttendanceController::class, 'student'])->whereNumber('semester')->name('student');
+            Route::get('/semesters/{semester}/students/{student}/export', [AttendanceController::class, 'studentExport'])->whereNumber('semester')->name('student.export');
+        });
+
         // Enrollments
         Route::prefix('enrollments')->middleware('permission:academics.enrollments')->name('enrollments.')->group(function () {
             Route::get('/', [EnrollmentController::class, 'index'])->name('index');
@@ -215,6 +225,12 @@ Route::middleware(['auth', 'verified', 'role:'.$backOfficeRoles])
                 ->middleware('permission:finance.invoices.create')->name('fees.semester.store');
             Route::patch('/payments/{payment}/status', [FinanceController::class, 'updatePaymentStatus'])
                 ->middleware('permission:finance.payments.verify')->name('payments.status');
+            Route::patch('/invoices/{invoice}/payment', [FinanceController::class, 'updateInvoicePayment'])
+                ->middleware('permission:finance.payments.create')->name('invoices.payment');
+            Route::put('/payments/{payment}', [FinanceController::class, 'updatePayment'])
+                ->middleware('permission:finance.payments.create')->name('payments.update');
+            Route::delete('/payments/{payment}', [FinanceController::class, 'destroyPayment'])
+                ->middleware('permission:finance.payments.create')->name('payments.destroy');
 
             Route::post('/invoices', [FinanceController::class, 'storeInvoice'])
                 ->middleware('permission:finance.invoices.create')->name('invoices.store');

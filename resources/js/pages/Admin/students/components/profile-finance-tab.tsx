@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { FinanceStatementData, Student } from '@/types/student';
+import { ProfileFinanceActions } from './profile-finance-actions';
 import { formatMoney, SectionCard, StatTile } from './profile-shared';
 import type {
     CurrentSemesterFinance,
@@ -116,6 +117,8 @@ export function ProfileFinanceTab({
                     </div>
                 )}
             </SectionCard>
+
+            <ProfileFinanceActions student={student} />
 
             <SectionCard
                 title="Recent activity"

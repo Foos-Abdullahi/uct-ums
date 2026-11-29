@@ -9,6 +9,7 @@ import {
     Plus,
     Trash2,
     Eye,
+    Pencil,
     Save,
     Receipt,
     Check,
@@ -64,6 +65,11 @@ export interface ExpenseItem {
     vendor: string | null;
     budget_line: string | null;
     status: string;
+    notes?: string | null;
+    payment_method?: string | null;
+    payment_account_id?: number | null;
+    reference_no?: string | null;
+    paid_at?: string | null;
     created_by: number;
     approved_by: number | null;
     approved_at: string | null;
@@ -138,6 +144,9 @@ export default function AdminFinanceExpenses({
 }: AdminFinanceExpensesProps) {
     const { t } = useTranslation();
     const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [editTarget, setEditTarget] = useState<ExpenseItem | null>(null);
+    const isEditing = editTarget !== null;
+    const showPaymentFields = editTarget?.status === 'paid';
     const [selectedForDelete, setSelectedForDelete] =
         useState<ExpenseItem | null>(null);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -170,21 +179,22 @@ export default function AdminFinanceExpenses({
     const formatCurrency = (val: number) =>
         `$${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-    const { data, setData, post, processing, reset, errors } = useForm({
-        title: '',
-        description: '',
-        account_id: '',
-        amount: '',
-        expense_date: new Date().toISOString().split('T')[0],
-        vendor: '',
-        budget_line: '',
-        status: 'paid',
-        payment_method: 'cash',
-        payment_account_id: '',
-        reference_no: '',
-        paid_at: new Date().toISOString().split('T')[0],
-        notes: '',
-    });
+    const { data, setData, post, put, processing, reset, errors, clearErrors } =
+        useForm({
+            title: '',
+            description: '',
+            account_id: '',
+            amount: '',
+            expense_date: new Date().toISOString().split('T')[0],
+            vendor: '',
+            budget_line: '',
+            status: 'paid',
+            payment_method: 'cash',
+            payment_account_id: '',
+            reference_no: '',
+            paid_at: new Date().toISOString().split('T')[0],
+            notes: '',
+        });
 
     const handleFilterUpdate = (newFilters: Partial<typeof filters>) => {
         const query = {
@@ -205,8 +215,62 @@ export default function AdminFinanceExpenses({
         });
     };
 
+    const closeExpenseDialog = () => {
+        setCreateModalOpen(false);
+        setEditTarget(null);
+        clearErrors();
+        reset();
+    };
+
+    const handleEditExpense = (expense: ExpenseItem) => {
+        clearErrors();
+        setData({
+            title: expense.title ?? '',
+            description: expense.description ?? '',
+            account_id: expense.account_id ? String(expense.account_id) : '',
+            amount: String(expense.amount ?? ''),
+            expense_date: expense.expense_date?.slice(0, 10) ?? '',
+            vendor: expense.vendor ?? '',
+            budget_line: expense.budget_line ?? '',
+            status: expense.status,
+            payment_method: expense.payment_method ?? 'cash',
+            payment_account_id: expense.payment_account_id
+                ? String(expense.payment_account_id)
+                : '',
+            reference_no: expense.reference_no ?? '',
+            paid_at: expense.paid_at?.slice(0, 10) ?? '',
+            notes: expense.notes ?? '',
+        });
+        setEditTarget(expense);
+    };
+
     const handleCreateExpense = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (editTarget) {
+            put(`/admin/expenses/${editTarget.id}`, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        t('expense_updated', {
+                            expense_no: editTarget.expense_no,
+                        }),
+                    );
+                    closeExpenseDialog();
+                },
+                onError: (errs) => {
+                    toast.error(
+                        String(
+                            Object.values(errs)[0] ??
+                                t('failed_update_expense'),
+                        ),
+                    );
+                },
+            });
+
+            return;
+        }
+
         post('/admin/expenses', {
             onSuccess: () => {
                 setCreateModalOpen(false);
@@ -598,6 +662,18 @@ export default function AdminFinanceExpenses({
                             {t('view_expense')}
                         </Link>
                     </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditExpense(row.original);
+                        }}
+                    >
+                        <Pencil className="mr-1 h-3.5 w-3.5" />
+                        {t('edit_expense')}
+                    </Button>
                     {['draft', 'rejected', 'cancelled'].includes(
                         row.original.status,
                     ) && (
@@ -797,16 +873,28 @@ export default function AdminFinanceExpenses({
 
                 {/* Record Expense Modal */}
                 <Dialog
-                    open={createModalOpen}
-                    onOpenChange={setCreateModalOpen}
+                    open={createModalOpen || isEditing}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            closeExpenseDialog();
+                        } else {
+                            setCreateModalOpen(true);
+                        }
+                    }}
                 >
                     <DialogContent className="sm:max-w-lg">
                         <DialogHeader>
                             <DialogTitle className="text-base font-semibold">
-                                {t('record_university_expense')}
+                                {isEditing
+                                    ? t('edit_expense_title')
+                                    : t('record_university_expense')}
                             </DialogTitle>
                             <DialogDescription className="text-xs">
-                                {t('record_expense_description')}
+                                {isEditing
+                                    ? t('edit_expense_description', {
+                                          expense_no: editTarget.expense_no,
+                                      })
+                                    : t('record_expense_description')}
                             </DialogDescription>
                         </DialogHeader>
 
@@ -1000,55 +1088,61 @@ export default function AdminFinanceExpenses({
                                         className="text-xs"
                                     />
                                 </div>
-                                <div className="space-y-1.5">
-                                    <Label
-                                        htmlFor="status"
-                                        className="text-xs font-semibold"
-                                    >
-                                        {t('expense_status_label')}
-                                    </Label>
-                                    <Select
-                                        value={data.status}
-                                        onValueChange={(val) =>
-                                            setData('status', val)
-                                        }
-                                    >
-                                        <SelectTrigger
-                                            id="status"
-                                            className="h-9 text-xs"
+                                {!isEditing && (
+                                    <div className="space-y-1.5">
+                                        <Label
+                                            htmlFor="status"
+                                            className="text-xs font-semibold"
                                         >
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem
-                                                value="pending_approval"
-                                                className="text-xs"
+                                            {t('expense_status_label')}
+                                        </Label>
+                                        <Select
+                                            value={data.status}
+                                            onValueChange={(val) =>
+                                                setData('status', val)
+                                            }
+                                        >
+                                            <SelectTrigger
+                                                id="status"
+                                                className="h-9 text-xs"
                                             >
-                                                {t('pending_approval_status')}
-                                            </SelectItem>
-                                            <SelectItem
-                                                value="paid"
-                                                className="text-xs"
-                                            >
-                                                {t('paid_status')}
-                                            </SelectItem>
-                                            <SelectItem
-                                                value="draft"
-                                                className="text-xs"
-                                            >
-                                                {t('save_as_draft')}
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    {errors.status && (
-                                        <p className="text-[11px] text-destructive">
-                                            {errors.status}
-                                        </p>
-                                    )}
-                                </div>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem
+                                                    value="pending_approval"
+                                                    className="text-xs"
+                                                >
+                                                    {t(
+                                                        'pending_approval_status',
+                                                    )}
+                                                </SelectItem>
+                                                <SelectItem
+                                                    value="paid"
+                                                    className="text-xs"
+                                                >
+                                                    {t('paid_status')}
+                                                </SelectItem>
+                                                <SelectItem
+                                                    value="draft"
+                                                    className="text-xs"
+                                                >
+                                                    {t('save_as_draft')}
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        {errors.status && (
+                                            <p className="text-[11px] text-destructive">
+                                                {errors.status}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
-                            {data.status === 'paid' && (
+                            {(isEditing
+                                ? showPaymentFields
+                                : data.status === 'paid') && (
                                 <div className="space-y-3 rounded-md border border-border/60 p-3">
                                     <p className="text-xs font-semibold">
                                         Payment details
@@ -1216,12 +1310,36 @@ export default function AdminFinanceExpenses({
                                 />
                             </div>
 
+                            {isEditing && (
+                                <div className="space-y-1.5">
+                                    <Label
+                                        htmlFor="notes"
+                                        className="text-xs font-semibold"
+                                    >
+                                        {t('notes_label')}
+                                    </Label>
+                                    <Textarea
+                                        id="notes"
+                                        className="min-h-[70px] text-xs"
+                                        value={data.notes}
+                                        onChange={(e) =>
+                                            setData('notes', e.target.value)
+                                        }
+                                    />
+                                    {errors.notes && (
+                                        <p className="text-[11px] text-destructive">
+                                            {errors.notes}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
                             <DialogFooter className="pt-2">
                                 <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    onClick={() => setCreateModalOpen(false)}
+                                    onClick={closeExpenseDialog}
                                 >
                                     {t('cancel_button')}
                                 </Button>
@@ -1233,9 +1351,11 @@ export default function AdminFinanceExpenses({
                                     <Save className="mr-1.5 h-4 w-4" />
                                     {processing
                                         ? t('saving')
-                                        : data.status === 'pending_approval'
-                                          ? t('submit_for_approval')
-                                          : t('record_expense_button')}
+                                        : isEditing
+                                          ? t('save_changes')
+                                          : data.status === 'pending_approval'
+                                            ? t('submit_for_approval')
+                                            : t('record_expense_button')}
                                 </Button>
                             </DialogFooter>
                         </form>

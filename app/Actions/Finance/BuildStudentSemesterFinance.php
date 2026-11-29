@@ -92,6 +92,8 @@ class BuildStudentSemesterFinance
                         'invoice_no' => $invoice->invoice_no,
                         'title' => $invoice->title,
                         'type' => $invoice->type,
+                        'academic_year' => $invoice->academic_year,
+                        'semester' => $invoice->semester,
                         'amount' => (float) $invoice->amount,
                         'paid_amount' => (float) $invoice->paid_amount,
                         'due_date' => $invoice->due_date?->toDateString(),

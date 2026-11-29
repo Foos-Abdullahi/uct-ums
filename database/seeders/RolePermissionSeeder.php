@@ -39,6 +39,7 @@ class RolePermissionSeeder extends Seeder
                 ['name' => 'Manage Programs', 'slug' => 'academics.programs', 'description' => 'Create, edit, and configure degree programs.'],
                 ['name' => 'Manage Courses', 'slug' => 'academics.courses', 'description' => 'Configure course catalog, credits, and syllabus.'],
                 ['name' => 'Manage Semesters', 'slug' => 'academics.semesters', 'description' => 'Configure terms, cohort allocations, and sessions.'],
+                ['name' => 'View Attendance', 'slug' => 'attendance.view', 'description' => 'Review semester attendance across all lectures and students.'],
                 ['name' => 'Manage Grades', 'slug' => 'academics.grades', 'description' => 'Record, edit, and post semester grades.'],
                 ['name' => 'Issue Transcripts', 'slug' => 'academics.transcripts', 'description' => 'Generate and verify official academic transcripts.'],
                 ['name' => 'Manage Enrollments', 'slug' => 'academics.enrollments', 'description' => 'Enroll and unenroll students into course sections.'],
@@ -106,8 +107,8 @@ class RolePermissionSeeder extends Seeder
                     'students.view', 'students.create', 'students.edit', 'students.export',
                     'admissions.view', 'admissions.review', 'admissions.decision', 'admissions.convert',
                     'lecturers.view', 'academics.programs', 'academics.courses', 'academics.semesters',
-                    'academics.grades', 'academics.transcripts', 'academics.enrollments', 'finance.view',
-                    'reports.view', 'reports.academic.export', 'settings.audit_logs',
+                    'academics.grades', 'academics.transcripts', 'academics.enrollments', 'attendance.view',
+                    'finance.view', 'reports.view', 'reports.academic.export', 'settings.audit_logs',
                 ],
             ],
             [
@@ -142,7 +143,7 @@ class RolePermissionSeeder extends Seeder
                 'permissions' => [
                     'students.view', 'lecturers.view', 'lecturers.assign', 'academics.programs',
                     'academics.courses', 'academics.semesters', 'academics.grades',
-                    'academics.enrollments', 'reports.view',
+                    'academics.enrollments', 'attendance.view', 'reports.view',
                 ],
             ],
             [
@@ -152,7 +153,7 @@ class RolePermissionSeeder extends Seeder
                 'is_system' => false,
                 'permissions' => [
                     'students.view', 'lecturers.view', 'lecturers.assign', 'academics.courses',
-                    'academics.semesters', 'academics.grades', 'academics.enrollments', 'reports.view',
+                    'academics.semesters', 'academics.grades', 'academics.enrollments', 'attendance.view', 'reports.view',
                 ],
             ],
             [

@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { Edit3, Wallet } from 'lucide-react';
+import { CreditCard, Edit3, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog } from '@/components/confirm-delete-dialog';
@@ -21,6 +21,7 @@ import type {
     CurrentSemesterFinance,
     FinancialSummary,
 } from './components/profile-shared';
+import { RecordPaymentModal } from './components/record-payment-modal';
 import { ResetPasswordModal } from './components/reset-password-modal';
 import { StudentFeeBadge } from './components/student-fee-badge';
 import { StudentStatusBadge } from './components/student-status-badge';
@@ -45,6 +46,10 @@ export default function AdminStudentsShow({
     financeStatement,
     currentSemesterFinance,
 }: AdminStudentsShowProps) {
+    const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+    const openInvoices = (student.invoices ?? []).filter(
+        (inv) => Number(inv.amount) > Number(inv.paid_amount),
+    );
     const [passwordModalOpen, setPasswordModalOpen] = useState(false);
     const [documentModalOpen, setDocumentModalOpen] = useState(false);
     const [certificateModalOpen, setCertificateModalOpen] = useState(false);
@@ -146,6 +151,16 @@ export default function AdminStudentsShow({
                     </div>
 
                     <div className="flex flex-wrap gap-2">
+                        {openInvoices.length > 0 && (
+                            <Button
+                                size="sm"
+                                className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                onClick={() => setPaymentModalOpen(true)}
+                            >
+                                <CreditCard className="mr-1.5 h-3.5 w-3.5" />
+                                Record payment
+                            </Button>
+                        )}
                         <Button variant="outline" size="sm" asChild>
                             <Link href={`/admin/finance/students/${student.id}`}>
                                 <Wallet className="mr-1.5 h-3.5 w-3.5" />
@@ -160,6 +175,13 @@ export default function AdminStudentsShow({
                         </Button>
                     </div>
                 </div>
+
+                <RecordPaymentModal
+                    open={paymentModalOpen}
+                    onOpenChange={setPaymentModalOpen}
+                    studentId={student.id}
+                    invoices={openInvoices}
+                />
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
                     <TabsList className="h-auto w-full justify-start overflow-x-auto sm:w-fit">

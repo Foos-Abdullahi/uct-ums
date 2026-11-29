@@ -230,6 +230,17 @@ class Student extends Model
     }
 
     /**
+     * Total amount still owed across all of the student's invoices.
+     */
+    public function outstandingBalance(): float
+    {
+        $totalInvoiced = (float) $this->invoices()->sum('amount');
+        $totalPaid = (float) $this->invoices()->sum('paid_amount');
+
+        return round(max(0, $totalInvoiced - $totalPaid), 2);
+    }
+
+    /**
      * Calculate and sync fee status from reconciled invoice balances.
      */
     public function recalculateFinancials(): void
