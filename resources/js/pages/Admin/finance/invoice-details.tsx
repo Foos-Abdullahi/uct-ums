@@ -1,7 +1,8 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     FileText,
     ArrowLeft,
+    Pencil,
     Plus,
     Trash2,
     Save,
@@ -31,14 +32,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import type { BreadcrumbItem } from '@/types';
+import { RecordPaymentModal } from '../students/components/record-payment-modal';
 
 interface InvoiceItem {
     id: number;
@@ -118,6 +113,24 @@ export default function AdminInvoiceDetails({
         invoice.due_date &&
         new Date(invoice.due_date) < new Date() &&
         invoice.status !== 'paid';
+
+    const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
+
+    const deletePayment = (payment: Payment) => {
+        if (
+            !window.confirm(
+                `Delete payment ${payment.transaction_no}? The invoice balance will be recalculated.`,
+            )
+        ) {
+            return;
+        }
+
+        router.delete(`/admin/finance/payments/${payment.id}`, {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Payment deleted.'),
+            onError: () => toast.error('Failed to delete payment.'),
+        });
+    };
 
     const { data, setData, put, errors } = useForm({
         title: invoice.title,
@@ -301,12 +314,10 @@ export default function AdminInvoiceDetails({
                         </div>
                     </div>
 
-                    {invoice.paid_amount === 0 && (
-                        <Button size="sm" variant="outline" onClick={openEdit}>
-                            <Save className="mr-1.5 h-4 w-4" />
-                            Edit Invoice
-                        </Button>
-                    )}
+                    <Button size="sm" variant="outline" onClick={openEdit}>
+                        <Save className="mr-1.5 h-4 w-4" />
+                        Edit Invoice
+                    </Button>
                 </div>
 
                 {/* Summary Cards */}
@@ -591,7 +602,32 @@ export default function AdminInvoiceDetails({
                                                     {payment.notes}
                                                 </p>
                                             )}
-                                        </div>
+                                            <div className="mt-2 flex justify-end gap-1">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-6 px-2 text-[11px]"
+                                                    onClick={() =>
+                                                        setEditingPayment(payment)
+                                                    }
+                                                >
+                                                    <Pencil className="mr-1 h-3 w-3" />
+                                                    Edit
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-6 px-2 text-[11px] text-destructive"
+                                                    onClick={() =>
+                                                        deletePayment(payment)
+                                                    }
+                                                >
+                                                    <Trash2 className="mr-1 h-3 w-3" />
+                                                    Delete
+                                                </Button>
+                                            </div>                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -649,6 +685,20 @@ export default function AdminInvoiceDetails({
                     </div>
                 </div>
 
+                {editingPayment && (
+                    <RecordPaymentModal
+                        key={`edit-payment-${editingPayment.id}`}
+                        open
+                        onOpenChange={(open) => !open && setEditingPayment(null)}
+                        studentId={invoice.student?.id ?? 0}
+                        payment={{
+                            ...editingPayment,
+                            amount: Number(editingPayment.amount),
+                            invoice_no: invoice.invoice_no,
+                        }}
+                    />
+                )}
+
                 {/* Edit Invoice Modal */}
                 <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
                     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
@@ -658,8 +708,9 @@ export default function AdminInvoiceDetails({
                             </DialogTitle>
                             <DialogDescription className="text-xs">
                                 Update invoice details, line items, tax, and
-                                discount. Invoices with collected payments
-                                cannot be edited.
+                                discount. The amount cannot go below what has
+                                already been paid; status follows the recorded
+                                payments.
                             </DialogDescription>
                         </DialogHeader>
 
@@ -764,30 +815,12 @@ export default function AdminInvoiceDetails({
                                     >
                                         Status
                                     </Label>
-                                    <Select
-                                        value={data.status}
-                                        onValueChange={(value) =>
-                                            setData('status', value)
-                                        }
+                                    <p
+                                        id="edit_status"
+                                        className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground capitalize"
                                     >
-                                        <SelectTrigger
-                                            id="edit_status"
-                                            className="w-full text-xs"
-                                        >
-                                            <SelectValue placeholder="Select status" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="unpaid">
-                                                Unpaid
-                                            </SelectItem>
-                                            <SelectItem value="partial">
-                                                Partial
-                                            </SelectItem>
-                                            <SelectItem value="paid">
-                                                Paid
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                        {invoice.status} (automatic)
+                                    </p>
                                 </div>
                             </div>
 
