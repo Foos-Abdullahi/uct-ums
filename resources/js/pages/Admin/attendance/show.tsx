@@ -460,11 +460,6 @@ export default function AdminAttendanceShow({
                                 page: 1,
                             })
                         }
-                        onRowClick={(row) =>
-                            router.visit(
-                                `/admin/students/${row.original.student.id}`,
-                            )
-                        }
                     />
                 </div>
             </div>
