@@ -27,44 +27,89 @@ interface RecordPaymentModalProps {
     onOpenChange: (open: boolean) => void;
     studentId: number;
     invoices?: StudentInvoice[];
+    /** Pre-select an invoice (e.g. from a past semester row). */
+    defaultInvoiceId?: number | null;
+    /** When set, the modal edits this recorded payment instead of creating one. */
+    payment?: EditablePayment | null;
 }
+
+export interface EditablePayment {
+    id: number;
+    transaction_no: string;
+    amount: number;
+    payment_method: string;
+    payment_date: string | null;
+    status: string;
+    notes: string | null;
+    invoice_no: string | null;
+}
+
+const today = () => new Date().toISOString().split('T')[0];
 
 export function RecordPaymentModal({
     open,
     onOpenChange,
     studentId,
     invoices = [],
+    defaultInvoiceId = null,
+    payment = null,
 }: RecordPaymentModalProps) {
-    const { data, setData, post, processing, errors, reset } = useForm({
-        invoice_id: '',
-        amount: '',
-        payment_method: 'bank_transfer',
-        payment_date: new Date().toISOString().split('T')[0],
-        status: 'paid',
-        notes: '',
-        receipt: null as File | null,
-    });
+    const isEdit = payment !== null;
+    const defaultInvoice = invoices.find((inv) => inv.id === defaultInvoiceId);
+    const { data, setData, post, put, processing, errors, reset, clearErrors } =
+        useForm({
+            invoice_id: defaultInvoice ? String(defaultInvoice.id) : '',
+            amount: defaultInvoice
+                ? String(
+                      Math.max(
+                          0,
+                          Number(defaultInvoice.amount) -
+                              Number(defaultInvoice.paid_amount),
+                      ),
+                  )
+                : payment
+                  ? String(payment.amount)
+                  : '',
+            payment_method: payment?.payment_method ?? 'bank_transfer',
+            payment_date: payment?.payment_date ?? today(),
+            status: payment?.status ?? 'paid',
+            notes: payment?.notes ?? '',
+            receipt: null as File | null,
+        });
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post(`/admin/students/${studentId}/payments`, {
+
+        const options = {
+            preserveScroll: true,
             onSuccess: () => {
-                toast.success('Payment recorded successfully.');
+                toast.success(
+                    isEdit
+                        ? 'Payment updated successfully.'
+                        : 'Payment recorded successfully.',
+                );
                 reset();
+                clearErrors();
                 onOpenChange(false);
             },
             onError: () => {
-                toast.error(
-                    'Failed to record payment. Please check the form errors.',
-                );
+                toast.error('Failed to save payment. Please check the form.');
             },
-        });
+        };
+
+        if (payment) {
+            put(`/admin/finance/payments/${payment.id}`, options);
+
+            return;
+        }
+
+        post(`/admin/students/${studentId}/payments`, options);
     };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[520px]">
-                <form onSubmit={handleSubmit}>
+            <DialogContent className="sm:max-w-[640px]">
+                <form onSubmit={handleSubmit} className="grid min-w-0 gap-2">
                     <DialogHeader className="gap-2">
                         <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
@@ -72,18 +117,28 @@ export function RecordPaymentModal({
                             </div>
                             <div>
                                 <DialogTitle className="text-base font-semibold">
-                                    Record Fee Payment
+                                    {isEdit
+                                        ? `Edit Payment ${payment?.transaction_no}`
+                                        : 'Record Fee Payment'}
                                 </DialogTitle>
                                 <p className="text-xs text-muted-foreground">
-                                    Process and record a student tuition or fee
-                                    payment.
+                                    {isEdit
+                                        ? 'Correct the amount, date, method or status. The invoice balance updates automatically.'
+                                        : 'Process and record a student tuition or fee payment, including payments from past semesters.'}
                                 </p>
                             </div>
                         </div>
                     </DialogHeader>
 
-                    <div className="grid gap-4 py-4">
-                        {invoices.length > 0 ? (
+                    <div className="grid min-w-0 gap-5 py-4">
+                        {isEdit ? (
+                            <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                                Applied to invoice{' '}
+                                <span className="font-mono font-semibold text-foreground">
+                                    {payment?.invoice_no ?? 'none'}
+                                </span>
+                            </p>
+                        ) : invoices.length > 0 ? (
                             <div className="grid gap-2">
                                 <Label htmlFor="invoice_id">
                                     Apply to Invoice
@@ -115,8 +170,8 @@ export function RecordPaymentModal({
                                         }
                                     }}
                                 >
-                                    <SelectTrigger id="invoice_id">
-                                        <SelectValue placeholder="Select an outstanding invoice" />
+                                    <SelectTrigger id="invoice_id" className="w-full min-w-0">
+                                        <SelectValue className="min-w-0 flex-1 truncate" placeholder="Select an outstanding invoice" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {invoices.map((inv) => (
@@ -176,7 +231,7 @@ export function RecordPaymentModal({
                                         setData('payment_method', val)
                                     }
                                 >
-                                    <SelectTrigger id="payment_method" className="min-w-0">
+                                    <SelectTrigger id="payment_method" className="w-full min-w-0">
                                         <SelectValue className="min-w-0 flex-1 truncate" placeholder="Payment Method" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -242,7 +297,7 @@ export function RecordPaymentModal({
                                         setData('status', val)
                                     }
                                 >
-                                    <SelectTrigger id="status" className="min-w-0">
+                                    <SelectTrigger id="status" className="w-full min-w-0">
                                         <SelectValue className="min-w-0 flex-1 truncate" placeholder="Select status" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -252,6 +307,11 @@ export function RecordPaymentModal({
                                         <SelectItem value="pending">
                                             Pending - Await Verification
                                         </SelectItem>
+                                        {isEdit && (
+                                            <SelectItem value="rejected">
+                                                Rejected - Do Not Apply
+                                            </SelectItem>
+                                        )}
                                     </SelectContent>
                                 </Select>
                                 {errors.status && (
@@ -262,6 +322,7 @@ export function RecordPaymentModal({
                             </div>
                         </div>
 
+                        {!isEdit && (
                         <div className="grid gap-2">
                             <Label htmlFor="receipt">
                                 Receipt File (Optional)
@@ -283,6 +344,7 @@ export function RecordPaymentModal({
                                 </p>
                             )}
                         </div>
+                        )}
 
                         <div className="grid gap-2">
                             <Label htmlFor="notes">Notes / Reference No.</Label>
@@ -315,13 +377,15 @@ export function RecordPaymentModal({
                         <Button
                             type="submit"
                             size="sm"
-                            disabled={processing || invoices.length === 0}
+                            disabled={
+                                processing || (!isEdit && invoices.length === 0)
+                            }
                             className="bg-emerald-600 text-white hover:bg-emerald-700"
                         >
                             {processing && (
                                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                             )}
-                            Record Payment
+                            {isEdit ? 'Save Changes' : 'Record Payment'}
                         </Button>
                     </DialogFooter>
                 </form>
