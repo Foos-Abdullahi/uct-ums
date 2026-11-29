@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Save, Loader2, User, GraduationCap, DollarSign } from 'lucide-react';
+import { Save, Loader2, User, GraduationCap } from 'lucide-react';
 import React from 'react';
 import { toast } from 'sonner';
 import { UctPanelCard } from '@/components/tools/uct-panel-card';
@@ -19,7 +19,6 @@ import type {
     EnrollmentStatus,
     Program,
     Student,
-    StudentFeeStatus,
 } from '@/types/student';
 import { StudentPhotoField } from './components/student-photo-field';
 
@@ -48,7 +47,6 @@ export default function AdminStudentsEdit({
             : '',
         address: student.address ?? '',
         mother_name: student.mother_name ?? '',
-        fee_status: student.fee_status ?? 'unpaid',
         enrollment_status: student.enrollment_status ?? 'enrolled',
         gpa: student.gpa ? String(student.gpa) : '',
         enrollment_date: student.enrollment_date
@@ -493,56 +491,6 @@ export default function AdminStudentsEdit({
                             </div>
                         </div>
                     </UctPanelCard>
-
-                    {/* Section 3: Financial Standing (2 Columns Grid) */}
-                    <UctPanelCard
-                        title="3. Financial Status & Standing"
-                        description="Fee clearance standing across current and past terms."
-                        icon={DollarSign}
-                        type="default"
-                    >
-                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <div className="grid gap-2">
-                                <Label htmlFor="fee_status">
-                                    Fee Standing Status{' '}
-                                    <span className="text-destructive">*</span>
-                                </Label>
-                                <Select
-                                    value={data.fee_status}
-                                    onValueChange={(val) =>
-                                        setData(
-                                            'fee_status',
-                                            val as StudentFeeStatus,
-                                        )
-                                    }
-                                >
-                                    <SelectTrigger
-                                        className="w-full"
-                                        id="fee_status"
-                                    >
-                                        <SelectValue placeholder="Fee status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="paid">
-                                            Paid in Full
-                                        </SelectItem>
-                                        <SelectItem value="partial">
-                                            Partial Payment
-                                        </SelectItem>
-                                        <SelectItem value="unpaid">
-                                            Unpaid / Outstanding
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                {errors.fee_status && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.fee_status}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </UctPanelCard>
-
                     {/* Actions */}
                     <div className="flex items-center justify-end gap-3 pt-2">
                         <Button variant="outline" size="sm" asChild>
