@@ -4,14 +4,22 @@ import AppLogo from '@/components/app-logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { logout } from '@/routes';
-import { edit } from '@/routes/profile';
 
-export default function StudentFeesLocked() {
+interface Props {
+    balance: number;
+}
+
+export default function StudentFeesLocked({ balance }: Props) {
+    const amount = Number(balance).toLocaleString(undefined, {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    });
+
     return (
         <>
             <Head title="Account Locked" />
             <div className="flex min-h-svh flex-col items-center justify-center bg-sidebar p-6">
-                <div className="mb-8">
+                <div className="mb-8 text-white">
                     <AppLogo />
                 </div>
                 <Card className="w-full max-w-md border-destructive/30">
@@ -25,23 +33,28 @@ export default function StudentFeesLocked() {
                     </CardHeader>
                     <CardContent className="space-y-4 text-center text-sm text-muted-foreground">
                         <p>
-                            Your login is valid, but your account is locked
-                            until required fees are paid. You can view your
-                            profile or proceed to payment.
+                            You must pay{' '}
+                            <span className="text-lg font-bold text-destructive">
+                                ${amount}
+                            </span>{' '}
+                            to unlock your student portal.
                         </p>
-                        <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                            <Button asChild>
-                                <Link href="/student/fees">Pay now</Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <Link href={edit()}>View profile</Link>
-                            </Button>
-                        </div>
-                        <Button variant="ghost" asChild className="text-xs">
-                            <Link href={logout()} as="button">
-                                Log out
+                        <p>
+                            Until your balance is cleared you can only view your
+                            finance details.
+                        </p>
+                        <Button asChild className="w-full sm:w-auto">
+                            <Link href="/student/fees">
+                                View finance details
                             </Link>
                         </Button>
+                        <div>
+                            <Button variant="ghost" asChild className="text-xs">
+                                <Link href={logout()} as="button">
+                                    Log out
+                                </Link>
+                            </Button>
+                        </div>
                     </CardContent>
                 </Card>
             </div>

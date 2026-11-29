@@ -14,7 +14,7 @@ Route::middleware(['auth', 'verified', 'role:'.UserRole::Student->value])
     ->prefix('student')
     ->name('student.')
     ->group(function () {
-        Route::inertia('fees/locked', 'Student/fees/locked')->name('fees.locked');
+        Route::get('fees/locked', [FeesController::class, 'locked'])->name('fees.locked');
 
         Route::middleware('fee.gate')->group(function () {
             Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');

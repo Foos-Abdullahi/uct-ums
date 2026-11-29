@@ -26,15 +26,7 @@ class FeeGateMiddleware
             return $next($request);
         }
 
-        $allowedRoutes = [
-            'student.fees.locked',
-            'student.fees.index',
-            'student.fees.statement',
-            'profile.edit',
-            'logout',
-        ];
-
-        if ($request->routeIs(...$allowedRoutes)) {
+        if ($request->routeIs('student.fees.*', 'logout', 'verification.*')) {
             return $next($request);
         }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Actions\Finance\GenerateStudentFinanceStatement;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -69,6 +70,22 @@ class FeesController extends StudentBaseController
                 'outstanding_balance' => $outstandingBalance,
                 'fee_status' => $student->fee_status->value,
             ],
+        ]);
+    }
+
+    /**
+     * Show the lock screen with the exact amount the student must pay.
+     */
+    public function locked(Request $request): Response|RedirectResponse
+    {
+        $student = $this->getStudent($request);
+
+        if (! $student->fee_status->blocksAccess()) {
+            return redirect()->route('student.dashboard');
+        }
+
+        return Inertia::render('Student/fees/locked', [
+            'balance' => $student->outstandingBalance(),
         ]);
     }
 
