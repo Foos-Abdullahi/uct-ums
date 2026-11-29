@@ -1,11 +1,65 @@
 import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker } from "react-day-picker"
+import { DayPicker, type DropdownProps } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+
 export type CalendarProps = React.ComponentProps<typeof DayPicker>
+
+/**
+ * Month / year dropdown for the calendar caption, rendered with the shadcn
+ * Select instead of a native <select>.
+ */
+function CalendarDropdown({
+    value,
+    onChange,
+    children,
+    name,
+}: DropdownProps) {
+    const options = React.Children.toArray(children) as React.ReactElement<
+        React.HTMLProps<HTMLOptionElement>
+    >[]
+    const selected = options.find((option) => option.props.value === value)
+
+    return (
+        <Select
+            value={String(value)}
+            onValueChange={(next) => {
+                onChange?.({
+                    target: { value: next, name },
+                } as React.ChangeEvent<HTMLSelectElement>)
+            }}
+        >
+            <SelectTrigger
+                size="sm"
+                aria-label={name === "months" ? "Month" : "Year"}
+                className="h-8 gap-1 px-2 text-sm font-medium"
+            >
+                <SelectValue>{selected?.props.children}</SelectValue>
+            </SelectTrigger>
+            <SelectContent className="max-h-64">
+                {options.map((option) => (
+                    <SelectItem
+                        key={String(option.props.value)}
+                        value={String(option.props.value)}
+                        disabled={option.props.disabled}
+                    >
+                        {option.props.children}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    )
+}
 
 function Calendar({
     className,
@@ -16,12 +70,22 @@ function Calendar({
     return (
         <DayPicker
             showOutsideDays={showOutsideDays}
+            captionLayout="dropdown-buttons"
+            components={{ Dropdown: CalendarDropdown }}
+            fromYear={2000}
+            toYear={new Date().getFullYear() + 10}
             className={cn("p-3", className)}
             classNames={{
                 months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
                 month: "space-y-4",
                 caption: "flex justify-center pt-1 relative items-center",
-                caption_label: "text-sm font-medium",
+                caption_label: "hidden",
+                caption_dropdowns: "flex items-center justify-center gap-1.5",
+                dropdown:
+                    "h-8 cursor-pointer rounded-md border border-input bg-background px-2 text-sm font-medium text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                dropdown_month: "relative",
+                dropdown_year: "relative",
+                vhidden: "sr-only",
                 nav: "space-x-1 flex items-center",
                 nav_button: cn(
                     buttonVariants({ variant: "outline" }),
