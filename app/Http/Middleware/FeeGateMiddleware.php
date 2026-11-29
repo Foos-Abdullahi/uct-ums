@@ -14,6 +14,10 @@ class FeeGateMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->routeIs('admin.*')) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         if (! $user || $user->role !== UserRole::Student) {
