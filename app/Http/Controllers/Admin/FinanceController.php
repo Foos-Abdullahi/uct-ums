@@ -387,6 +387,73 @@ class FinanceController extends Controller
     }
 
     /**
+     * Set an invoice to unpaid, partially paid (with the amount) or fully paid.
+     */
+    public function updateInvoicePayment(
+        Request $request,
+        StudentInvoice $invoice,
+        ManageStudentPayment $manageStudentPayment,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in(['unpaid', 'partial', 'paid'])],
+            'amount_paid' => [
+                Rule::requiredIf(fn () => $request->input('status') === 'partial'),
+                'nullable',
+                'numeric',
+                'gt:0',
+                'lt:'.(float) $invoice->amount,
+            ],
+            'payment_method' => ['nullable', 'string', Rule::in(PaymentMethod::values())],
+            'payment_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'amount_paid.lt' => 'A partial payment must be less than the invoice amount of $'.number_format((float) $invoice->amount, 2).'. Choose "Fully paid" instead.',
+        ]);
+
+        $target = match ($validated['status']) {
+            'paid' => (float) $invoice->amount,
+            'partial' => (float) $validated['amount_paid'],
+            default => 0.0,
+        };
+
+        $manageStudentPayment->setInvoicePaidAmount($invoice, $target, $validated);
+
+        return back()->with('success', "Invoice {$invoice->invoice_no} updated: ".$validated['status'].'.');
+    }
+
+    /**
+     * Edit a recorded payment and re-balance its invoice.
+     */
+    public function updatePayment(
+        Request $request,
+        StudentPayment $payment,
+        ManageStudentPayment $manageStudentPayment,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'payment_method' => ['required', 'string', Rule::in(PaymentMethod::values())],
+            'payment_account_id' => ['nullable', 'integer', 'exists:accounts,id'],
+            'payment_date' => ['required', 'date', 'before_or_equal:today'],
+            'status' => ['required', 'string', Rule::in(PaymentStatus::values())],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $manageStudentPayment->update($payment, $validated);
+
+        return back()->with('success', "Payment {$payment->transaction_no} updated successfully.");
+    }
+
+    /**
+     * Delete a recorded payment and re-balance its invoice.
+     */
+    public function destroyPayment(StudentPayment $payment, ManageStudentPayment $manageStudentPayment): RedirectResponse
+    {
+        $manageStudentPayment->delete($payment);
+
+        return back()->with('success', "Payment {$payment->transaction_no} deleted and the invoice balance updated.");
+    }
+
+    /**
      * Display Invoices roster with filters and creation modal.
      */
     public function invoices(Request $request): Response
@@ -508,22 +575,22 @@ class FinanceController extends Controller
     /**
      * Update an invoice's details, line items, tax, and discount.
      */
-    public function updateInvoice(Request $request, StudentInvoice $invoice): RedirectResponse
-    {
-        if ($invoice->paid_amount > 0) {
-            return back()->with('error', 'Cannot modify an invoice that has collected payments.');
-        }
-
+    public function updateInvoice(
+        Request $request,
+        StudentInvoice $invoice,
+        ManageStudentPayment $manageStudentPayment,
+    ): RedirectResponse {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'type' => ['required', 'string', 'max:100'],
-            'amount' => ['required', 'numeric', 'min:1'],
+            'amount' => ['required', 'numeric', 'min:'.max(0.01, (float) $invoice->paid_amount)],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'due_date' => ['nullable', 'date'],
             'issue_date' => ['nullable', 'date'],
-            'status' => ['required', 'string', 'in:unpaid,partial,paid'],
+            'academic_year' => ['nullable', 'string', 'max:20'],
+            'semester' => ['nullable', 'integer', 'min:1', 'max:'.config('academic.total_semesters')],
             'items' => ['nullable', 'array', 'max:50'],
             'items.*.id' => ['nullable', 'exists:student_invoice_items,id'],
             'items.*.description' => ['required', 'string', 'max:255'],
@@ -541,8 +608,12 @@ class FinanceController extends Controller
             'discount_amount' => $validated['discount_amount'] ?? 0.00,
             'due_date' => $validated['due_date'] ?? null,
             'issue_date' => $validated['issue_date'] ?? $invoice->issue_date?->toDateString(),
-            'status' => $validated['status'],
+            'academic_year' => $validated['academic_year'] ?? $invoice->academic_year,
+            'semester' => $validated['semester'] ?? $invoice->semester,
         ]);
+
+        // Status and paid amount are always derived from the recorded payments.
+        $manageStudentPayment->syncInvoice($invoice);
 
         // Sync line items: update existing, delete missing, create new
         if (array_key_exists('items', $validated)) {
@@ -596,10 +667,12 @@ class FinanceController extends Controller
     public function destroyInvoice(StudentInvoice $invoice): RedirectResponse
     {
         if ($invoice->paid_amount > 0) {
-            return back()->with('error', "Cannot delete invoice {$invoice->invoice_no} because payments have already been collected.");
+            return back()->with('error', "Cannot delete invoice {$invoice->invoice_no} because payments have already been collected. Delete those payments first.");
         }
 
+        $student = $invoice->student;
         $invoice->delete();
+        $student?->recalculateFinancials();
 
         return back()->with('success', "Invoice {$invoice->invoice_no} deleted successfully.");
     }
