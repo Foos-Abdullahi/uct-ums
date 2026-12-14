@@ -28,8 +28,8 @@ class AssignSemesterFee
         $eligible = (clone $eligibleStudents)->count();
         $created = 0;
 
-        DB::transaction(function () use ($eligibleStudents, $data, &$created): void {
-            $eligibleStudents->chunkById(200, function ($students) use ($data, &$created): void {
+        DB::transaction(function () use ($eligibleStudents, $data, $billingMonth, &$created): void {
+            $eligibleStudents->chunkById(200, function ($students) use ($data, $billingMonth, &$created): void {
                 foreach ($students as $student) {
                     $legacyOrCurrentInvoice = StudentInvoice::query()
                         ->where('student_id', $student->id)
