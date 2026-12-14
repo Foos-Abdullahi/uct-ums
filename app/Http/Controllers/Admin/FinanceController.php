@@ -216,6 +216,7 @@ class FinanceController extends Controller
                     'academic_year' => $invoice->academic_year,
                     'semester' => $invoice->semester,
                     'type' => $invoice->type,
+                    'billing_month' => $invoice->billing_month?->toDateString(),
                 ])->values(),
             ]);
 
@@ -549,7 +550,7 @@ class FinanceController extends Controller
         $result = $createStudentInvoice->handle($student, [...$validated, 'items' => $items]);
 
         if (! $result['created']) {
-            return back()->withErrors(['type' => 'This fee type has already been charged to the student for this academic year and semester.'])->withInput();
+            return back()->withErrors(['type' => 'This fee type has already been charged to the student for this month, academic year, and semester.'])->withInput();
         }
 
         $invoice = $result['invoice'];
@@ -599,6 +600,25 @@ class FinanceController extends Controller
             'items.*.amount' => ['required', 'numeric', 'min:0'],
         ]);
 
+        $billingMonth = StudentInvoice::billingMonthFor(
+            $validated['due_date'] ?? null,
+            $validated['issue_date'] ?? $invoice->issue_date?->toDateString(),
+        );
+        $academicYear = $validated['academic_year'] ?? $invoice->academic_year;
+        $semester = $validated['semester'] ?? $invoice->semester;
+        $duplicatePeriod = StudentInvoice::query()
+            ->where('student_id', $invoice->student_id)
+            ->where('type', $validated['type'])
+            ->where('semester', $semester)
+            ->where('billing_month', $billingMonth)
+            ->where(fn ($query) => $query->where('academic_year', $academicYear)->orWhereNull('academic_year'))
+            ->where('id', '!=', $invoice->id)
+            ->exists();
+
+        if ($duplicatePeriod) {
+            return back()->withErrors(['type' => 'This fee type has already been charged to the student for this month, academic year, and semester.'])->withInput();
+        }
+
         $invoice->update([
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
@@ -610,6 +630,7 @@ class FinanceController extends Controller
             'issue_date' => $validated['issue_date'] ?? $invoice->issue_date?->toDateString(),
             'academic_year' => $validated['academic_year'] ?? $invoice->academic_year,
             'semester' => $validated['semester'] ?? $invoice->semester,
+            'billing_month' => $billingMonth,
         ]);
 
         // Status and paid amount are always derived from the recorded payments.

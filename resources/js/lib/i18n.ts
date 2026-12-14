@@ -14,7 +14,10 @@ const resources = {
 
 i18n.use(initReactI18next).init({
     resources,
-    lng: localStorage.getItem('uct-ums-lang') || 'en',
+    lng:
+        typeof window !== 'undefined'
+            ? window.localStorage.getItem('uct-ums-lang') || 'en'
+            : 'en',
     fallbackLng: 'en',
     interpolation: {
         escapeValue: false,

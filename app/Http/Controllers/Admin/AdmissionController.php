@@ -194,6 +194,7 @@ class AdmissionController extends Controller
             ]);
 
             $feeAmount = ! empty($validated['initial_fee_amount']) ? (float) $validated['initial_fee_amount'] : 1200.00;
+            $dueDate = now()->addMonth()->toDateString();
             StudentInvoice::create([
                 'student_id' => $student->id,
                 'invoice_no' => 'INV-'.date('Y').'-'.str_pad((string) $student->id, 4, '0', STR_PAD_LEFT),
@@ -203,7 +204,8 @@ class AdmissionController extends Controller
                 'semester' => $student->current_semester,
                 'amount' => $feeAmount,
                 'paid_amount' => 0.00,
-                'due_date' => now()->addMonth()->toDateString(),
+                'due_date' => $dueDate,
+                'billing_month' => StudentInvoice::billingMonthFor($dueDate),
                 'status' => 'unpaid',
             ]);
 

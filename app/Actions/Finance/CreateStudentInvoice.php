@@ -17,6 +17,10 @@ class CreateStudentInvoice
     {
         $academicYear = $data['academic_year'] ?? $student->academic_year;
         $semester = $data['semester'] ?? $student->current_semester;
+        $billingMonth = StudentInvoice::billingMonthFor(
+            $data['due_date'] ?? null,
+            $data['issue_date'] ?? null,
+        );
 
         if (! $academicYear || ! $semester) {
             throw ValidationException::withMessages([
@@ -31,6 +35,7 @@ class CreateStudentInvoice
             'type' => $data['type'],
             'academic_year' => $academicYear,
             'semester' => $semester,
+            'billing_month' => $billingMonth,
             'amount' => $data['amount'],
             'tax_amount' => $data['tax_amount'] ?? 0,
             'discount_amount' => $data['discount_amount'] ?? 0,
@@ -46,6 +51,7 @@ class CreateStudentInvoice
             ->where('student_id', $student->id)
             ->where('semester', $semester)
             ->where('type', $data['type'])
+            ->where('billing_month', $billingMonth)
             ->where(fn ($query) => $query
                 ->where('academic_year', $academicYear)
                 ->orWhereNull('academic_year'))
@@ -57,6 +63,7 @@ class CreateStudentInvoice
                 'academic_year' => $academicYear,
                 'semester' => $semester,
                 'type' => $data['type'],
+                'billing_month' => $billingMonth,
             ],
             $attributes,
         );
