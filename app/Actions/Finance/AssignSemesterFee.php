@@ -16,6 +16,7 @@ class AssignSemesterFee
      */
     public function handle(array $data): array
     {
+        $billingMonth = StudentInvoice::billingMonthFor($data['due_date'] ?? null);
         $eligibleStudents = Student::query()
             ->where('enrollment_status', 'enrolled')
             ->where('current_semester', $data['semester'])
@@ -34,6 +35,7 @@ class AssignSemesterFee
                         ->where('student_id', $student->id)
                         ->where('semester', $data['semester'])
                         ->where('type', $data['type'])
+                        ->where('billing_month', $billingMonth)
                         ->where(fn ($query) => $query
                             ->where('academic_year', $data['academic_year'])
                             ->orWhereNull('academic_year'))
@@ -49,6 +51,7 @@ class AssignSemesterFee
                             'academic_year' => $data['academic_year'],
                             'semester' => $data['semester'],
                             'type' => $data['type'],
+                            'billing_month' => $billingMonth,
                         ],
                         [
                             'invoice_no' => $this->invoiceNumber($student->id),
@@ -59,6 +62,7 @@ class AssignSemesterFee
                             'discount_amount' => 0,
                             'paid_amount' => 0,
                             'due_date' => $data['due_date'] ?? null,
+                            'billing_month' => $billingMonth,
                             'issue_date' => now()->toDateString(),
                             'status' => 'unpaid',
                         ],

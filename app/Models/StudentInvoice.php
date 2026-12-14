@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Database\Factories\StudentInvoiceFactory;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class StudentInvoice extends Model
 {
@@ -24,6 +26,7 @@ class StudentInvoice extends Model
         'type',
         'academic_year',
         'semester',
+        'billing_month',
         'amount',
         'tax_amount',
         'discount_amount',
@@ -46,6 +49,7 @@ class StudentInvoice extends Model
             'discount_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'semester' => 'integer',
+            'billing_month' => 'date:Y-m-d',
             'due_date' => 'date:Y-m-d',
             'issue_date' => 'date:Y-m-d',
             'approved_at' => 'datetime',
@@ -89,5 +93,10 @@ class StudentInvoice extends Model
     public function balance(): float
     {
         return max(0, (float) $this->amount - (float) $this->paid_amount);
+    }
+
+    public static function billingMonthFor(DateTimeInterface|string|null $dueDate, DateTimeInterface|string|null $issueDate = null): string
+    {
+        return Carbon::parse($dueDate ?? $issueDate ?? now())->startOfMonth()->toDateString();
     }
 }

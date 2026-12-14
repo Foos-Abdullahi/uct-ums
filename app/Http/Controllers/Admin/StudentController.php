@@ -182,6 +182,7 @@ class StudentController extends Controller
                 $feeAmount = (float) ($validated['initial_fee_amount'] ?? 0);
 
                 if ($feeAmount > 0) {
+                    $dueDate = now()->addMonth()->toDateString();
                     $invoice = StudentInvoice::create([
                         'student_id' => $student->id,
                         'invoice_no' => 'INV-'.date('Y').'-'.str_pad((string) $student->id, 4, '0', STR_PAD_LEFT),
@@ -192,7 +193,8 @@ class StudentController extends Controller
                         'amount' => $feeAmount,
                         'paid_amount' => 0.00,
                         'issue_date' => now()->toDateString(),
-                        'due_date' => now()->addMonth()->toDateString(),
+                        'due_date' => $dueDate,
+                        'billing_month' => StudentInvoice::billingMonthFor($dueDate),
                         'status' => 'unpaid',
                     ]);
 
@@ -543,7 +545,7 @@ class StudentController extends Controller
         $result = $createStudentInvoice->handle($student, $validated);
 
         if (! $result['created']) {
-            return back()->withErrors(['type' => 'This fee type has already been charged to the student for this academic year and semester.']);
+            return back()->withErrors(['type' => 'This fee type has already been charged to the student for this month, academic year, and semester.']);
         }
 
         $student->recalculateFinancials();

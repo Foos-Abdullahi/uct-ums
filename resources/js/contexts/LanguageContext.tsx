@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useState,
+    type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type Language = 'en' | 'ar';
@@ -12,15 +18,21 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const { i18n } = useTranslation();
-    const [language, setLanguageState] = useState<Language>(() => {
-        const saved = localStorage.getItem('uct-ums-lang');
-        return (saved as Language) || 'en';
-    });
+    const [language, setLanguageState] = useState<Language>('en');
+
+    useEffect(() => {
+        const saved = window.localStorage.getItem('uct-ums-lang');
+
+        if (saved === 'en' || saved === 'ar') {
+            setLanguageState(saved);
+            void i18n.changeLanguage(saved);
+        }
+    }, [i18n]);
 
     const setLanguage = (lang: Language) => {
         setLanguageState(lang);
-        i18n.changeLanguage(lang);
-        localStorage.setItem('uct-ums-lang', lang);
+        void i18n.changeLanguage(lang);
+        window.localStorage.setItem('uct-ums-lang', lang);
     };
 
     return (

@@ -186,6 +186,9 @@ export function ManageFeeModal({
                                 value={data.due_date}
                                 onChange={(val) => setData('due_date', val)}
                             />
+                            <p className="text-xs text-muted-foreground">
+                                The due date month is the billing month. Only one matching fee can be issued per month.
+                            </p>
                             {errors.due_date && (
                                 <p className="text-xs text-destructive">
                                     {errors.due_date}

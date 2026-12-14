@@ -38,7 +38,7 @@ function filterNavigation(
 
 export function usePortalNavigation(): NavItem[] {
     const { auth } = usePage().props;
-    const role = auth.user?.role;
+    const role = auth?.user?.role;
     const { can, isSelfService } = usePermissions();
 
     return useMemo(() => {

@@ -98,6 +98,7 @@ interface AdminFinanceFeesProps {
             academic_year: string | null;
             semester: number | null;
             type: string;
+            billing_month: string | null;
         }>;
     }>;
     academic_years: string[];
@@ -178,6 +179,9 @@ export default function AdminFinanceFees({
         other: 'Other charge',
     };
 
+    const monthForDate = (date: string) =>
+        date ? date.slice(0, 7) : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+
     const handleRecordFee = (event: React.FormEvent) => {
         event.preventDefault();
 
@@ -201,25 +205,29 @@ export default function AdminFinanceFees({
             (semesterFeeForm.data.program_id === '' ||
                 student.program_id === Number(semesterFeeForm.data.program_id)),
     );
+    const semesterFeeBillingMonth = monthForDate(semesterFeeForm.data.due_date);
     const alreadyChargedStudents = matchingSemesterStudents.filter((student) =>
         (student.invoices ?? []).some(
             (invoice) =>
                 (invoice.academic_year === semesterFeeForm.data.academic_year ||
                     invoice.academic_year === null) &&
                 invoice.semester === Number(semesterFeeForm.data.semester) &&
-                invoice.type === semesterFeeForm.data.type,
+                invoice.type === semesterFeeForm.data.type &&
+                invoice.billing_month?.slice(0, 7) === semesterFeeBillingMonth,
         ),
     );
     const studentsToCharge = matchingSemesterStudents.length - alreadyChargedStudents.length;
     const selectedRecordStudent = recordingStudents.find(
         (student) => student.id === Number(data.student_id),
     );
+    const recordFeeBillingMonth = monthForDate(data.due_date);
     const recordFeeDuplicate = selectedRecordStudent?.invoices?.some(
         (invoice) =>
             invoice.type === data.type &&
             invoice.semester === Number(data.semester) &&
             (invoice.academic_year === data.academic_year ||
-                invoice.academic_year === null),
+                invoice.academic_year === null) &&
+            invoice.billing_month?.slice(0, 7) === recordFeeBillingMonth,
     ) ?? false;
 
     const handleAssignSemesterFee = (event: React.FormEvent) => {
@@ -739,7 +747,7 @@ export default function AdminFinanceFees({
 
                             {recordFeeDuplicate && (
                                 <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-                                    This student already has this fee type for the selected academic year and semester.
+                                    This student already has this fee type for this billing month, academic year, and semester.
                                 </p>
                             )}
 
@@ -800,6 +808,9 @@ export default function AdminFinanceFees({
                                         {errors.due_date}
                                     </p>
                                 )}
+                                <p className="text-[11px] text-muted-foreground">
+                                    The due date month identifies this monthly fee charge.
+                                </p>
                             </div>
 
                             <DialogFooter>
@@ -1080,6 +1091,9 @@ export default function AdminFinanceFees({
                                         )
                                     }
                                 />
+                                <p className="text-[11px] text-muted-foreground">
+                                    Students can receive this fee type again in a different month.
+                                </p>
                             </div>
 
                             <div
