@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { initializeTheme } from '@/hooks/use-appearance';
+import { initializeFontSize } from '@/hooks/use-font-size';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import LockedAccountLayout from '@/layouts/locked-account-layout';
@@ -52,8 +53,9 @@ createInertiaApp({
         );
     },
     progress: {
-        color: '#05581A',
+        color: '#0A7D3E',
     },
 });
 
 initializeTheme();
+initializeFontSize();

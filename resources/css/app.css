@@ -68,91 +68,104 @@
 }
 
 /*
- * FCSIS brand palette, taken from the faculty logo:
- * green #05581a, gold #f5c100. Page surfaces are soft neutrals (never pure
- * white or pure black); the sidebar stays green in both themes so it always
- * reads as a separate panel from the main body.
+ * FCSIS brand palette: a vivid emerald green (evolved from the logo green)
+ * with the logo gold as accent. Page surfaces are soft, faintly green-tinted
+ * neutrals (never pure white or pure black); the sidebar stays a deep green
+ * in both themes so it always reads as a separate panel from the main body.
  * --brand / --brand-gold keep the same value in both themes; use them for
  * surfaces that must stay "logo coloured" regardless of light/dark mode.
  */
 :root {
-    --brand: #05581a;
+    --brand: #0a7d3e;
     --brand-foreground: #ffffff;
     --brand-gold: #f5c100;
-    --brand-gold-foreground: #1c2620;
-    --background: #f9f9f7;
-    --foreground: #1c2620;
+    --brand-gold-foreground: #14231a;
+    --background: #f6f8f6;
+    --foreground: #14231a;
     --card: #ffffff;
-    --card-foreground: #1c2620;
+    --card-foreground: #14231a;
     --popover: #ffffff;
-    --popover-foreground: #1c2620;
-    --primary: #05581a;
+    --popover-foreground: #14231a;
+    --primary: #0a7d3e;
     --primary-foreground: #ffffff;
-    --primary-hover: color-mix(in srgb, var(--brand-gold) 60%, var(--primary));
-    --secondary: #f1f2ee;
-    --secondary-foreground: #1c2620;
-    --muted: #f1f2ee;
-    --muted-foreground: #5d6a60;
+    --primary-hover: #086a34;
+    --secondary: #ecf1ed;
+    --secondary-foreground: #14231a;
+    --muted: #ecf1ed;
+    --muted-foreground: #566a5c;
     --accent: #fdf0c0;
-    --accent-foreground: #1c2620;
+    --accent-foreground: #14231a;
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: #e4e5e0;
-    --input: #dcddd7;
-    --ring: #d9a900;
-    --chart-1: #05581a;
+    --border: #dfe6e0;
+    --input: #d3dcd5;
+    --ring: #0a7d3e;
+    --chart-1: #0a7d3e;
     --chart-2: #f5c100;
-    --chart-3: #2f8f4b;
+    --chart-3: #34b36b;
     --chart-4: #b38c00;
-    --chart-5: #8a948b;
+    --chart-5: #8a9a8e;
     --radius: 0.625rem;
-    --sidebar: #043d12;
-    --sidebar-foreground: #f2f6f0;
+    --sidebar: #0a5530;
+    --sidebar-foreground: #eef6f0;
     --sidebar-primary: #f5c100;
-    --sidebar-primary-foreground: #1c2620;
+    --sidebar-primary-foreground: #14231a;
     --sidebar-accent: rgb(245 193 0 / 0.6);
     --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #0a521f;
+    --sidebar-border: #14683c;
     --sidebar-ring: #f5c100;
 }
 
 .dark {
-    --background: #1f1f1d;
-    --foreground: #f3f2ee;
-    --card: #272725;
-    --card-foreground: #f3f2ee;
-    --popover: #272725;
-    --popover-foreground: #f3f2ee;
-    --primary: #3fae5f;
-    --primary-foreground: #04210c;
-    --secondary: #30302d;
-    --secondary-foreground: #f3f2ee;
-    --muted: #30302d;
-    --muted-foreground: #a8a7a1;
+    --background: #0e1411;
+    --foreground: #eaf1ec;
+    --card: #151d18;
+    --card-foreground: #eaf1ec;
+    --popover: #151d18;
+    --popover-foreground: #eaf1ec;
+    --primary: #34d27b;
+    --primary-foreground: #04200f;
+    --primary-hover: #5fe39a;
+    --secondary: #1d2822;
+    --secondary-foreground: #eaf1ec;
+    --muted: #1d2822;
+    --muted-foreground: #9db0a3;
     --accent: #3a3108;
     --accent-foreground: #ffe27a;
     --destructive: oklch(0.396 0.141 25.723);
     --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: #383835;
-    --input: #43433f;
-    --ring: #f5c100;
-    --chart-1: #3fae5f;
+    --border: #26332b;
+    --input: #31413a;
+    --ring: #34d27b;
+    --chart-1: #34d27b;
     --chart-2: #f5c100;
-    --chart-3: #8fd3a3;
-    --chart-4: #b38c00;
-    --chart-5: #8a948b;
-    --sidebar: #0d3a1a;
-    --sidebar-foreground: #f2f6f0;
+    --chart-3: #8fe0b2;
+    --chart-4: #d9a900;
+    --chart-5: #8a9a8e;
+    --sidebar: #0d3d26;
+    --sidebar-foreground: #eef6f0;
     --sidebar-primary: #f5c100;
-    --sidebar-primary-foreground: #1c2620;
+    --sidebar-primary-foreground: #14231a;
     --sidebar-accent: rgb(245 193 0 / 0.6);
     --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #165127;
+    --sidebar-border: #185236;
     --sidebar-ring: #f5c100;
 }
 
 @layer base {
     html {
+        font-size: 16px;
+    }
+
+    html[data-font-size='small'] {
+        font-size: 14px;
+    }
+
+    html[data-font-size='medium'] {
+        font-size: 16px;
+    }
+
+    html[data-font-size='large'] {
         font-size: 20px;
     }
 
