@@ -6,11 +6,11 @@
 
         <style>
             html {
-                background-color: #f9f9f7;
+                background-color: #f6f8f6;
             }
 
             html.dark {
-                background-color: #1f1f1d;
+                background-color: #0e1411;
             }
         </style>
 
@@ -18,7 +18,7 @@
         <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         <link rel="manifest" href="/site.webmanifest">
-        <meta name="theme-color" content="#05581A">
+        <meta name="theme-color" content="#0A7D3E">
 
         @fonts
 
